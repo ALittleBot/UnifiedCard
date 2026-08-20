@@ -6,6 +6,7 @@
  * @package UnifiedCard
  * @author 0c0
  * @version 1.0
+ * @link https://blog.0c0.ren/archives/11/
  */
 class UnifiedCard_Plugin implements Typecho_Plugin_Interface
 {
