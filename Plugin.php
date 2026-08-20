@@ -5,7 +5,7 @@
  * 
  * @package UnifiedCard
  * @author 0c0
- * @version 1.0
+ * @version 1.1
  * @link https://blog.0c0.ren/archives/11/
  */
 class UnifiedCard_Plugin implements Typecho_Plugin_Interface
@@ -28,7 +28,7 @@ class UnifiedCard_Plugin implements Typecho_Plugin_Interface
             <li><strong>Twitter/X：</strong><code>https://twitter.com/用户名/status/推文ID</code></li>
             <li><strong>GitHub：</strong><code>https://github.com/用户名/仓库名</code></li>
         </ul>
-        <p>数据通过各自的后端 API 获取。</p>';
+        <p>Twitter 图片通过服务端代理转发，解决中国大陆无法访问 pbs.twimg.com 的问题。</p>';
     }
     
     public static function personalConfig(Typecho_Widget_Helper_Form $form){}
@@ -365,6 +365,7 @@ HTML;
     public static function footer()
     {
         $pluginUrl = Typecho_Common::url('UnifiedCard/', Typecho_Widget::widget('Widget_Options')->pluginUrl);
+        $proxyUrl = rtrim($pluginUrl, '/') . '/proxy.php?url=';
         
         echo <<<HTML
 <script>
@@ -373,6 +374,7 @@ HTML;
     
     var cache = {};
     var PLUGIN_URL = '{$pluginUrl}';
+    var PROXY_URL = '{$proxyUrl}';
     
     var API_URLS = {
         apple: PLUGIN_URL + 'api-apple.php?id=',
@@ -395,6 +397,16 @@ HTML;
         if (diff < 86400) return Math.floor(diff / 3600) + '小时前';
         if (diff < 2592000) return Math.floor(diff / 86400) + '天前';
         return date.toLocaleDateString('zh-CN');
+    }
+    
+    // 通过服务端代理获取图片（只代理 Twitter 的图片）
+    function getProxiedImageUrl(originalUrl) {
+        if (!originalUrl) return '';
+        // 只对 pbs.twimg.com 和 abs.twimg.com 的图片使用代理
+        if (originalUrl.indexOf('pbs.twimg.com') !== -1 || originalUrl.indexOf('abs.twimg.com') !== -1) {
+            return PROXY_URL + encodeURIComponent(originalUrl);
+        }
+        return originalUrl;
     }
     
     function fetchData(type, id) {
@@ -432,13 +444,19 @@ HTML;
             '</div>';
         }
         
-        // ---- Twitter/X ----
+        // ---- Twitter/X ----（使用代理处理图片）
         if (type === 'twitter') {
-            var avatarHTML = data.avatar ? 
-                '<img src="' + data.avatar + '" alt="" loading="lazy">' :
+            var avatarUrl = getProxiedImageUrl(data.avatar);
+            var avatarHTML = avatarUrl ? 
+                '<img src="' + avatarUrl + '" alt="" loading="lazy">' :
                 '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#999;font-size:16px;">🐦</div>';
-            var mediaHTML = (data.media && data.media.length > 0) ? 
-                '<div class="uc-media"><img src="' + data.media[0] + '" alt="" loading="lazy"></div>' : '';
+            
+            var mediaHTML = '';
+            if (data.media && data.media.length > 0) {
+                var proxiedMedia = getProxiedImageUrl(data.media[0]);
+                mediaHTML = '<div class="uc-media"><img src="' + proxiedMedia + '" alt="" loading="lazy"></div>';
+            }
+            
             return '<div class="' + baseClass + '" data-type="' + type + '" data-id="' + id + '" data-url="' + url + '" role="link" tabindex="0">' +
                 '<div class="uc-header">' +
                     '<div class="uc-avatar">' + avatarHTML + '</div>' +
